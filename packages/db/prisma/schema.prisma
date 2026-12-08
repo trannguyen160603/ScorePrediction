@@ -1,0 +1,514 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  owner
+  admin
+  viewer
+}
+
+model AdminAccount {
+  updatedByAdminId String?      @db.Uuid
+  id               String       @id @default(uuid()) @db.Uuid
+  email            String       @unique
+  displayName      String
+  version          Int          @default(1)
+  deletedAt        DateTime?
+  lastSeenAt       DateTime?
+  passwordHash     String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  memberships      Membership[]
+  sessions         Session[]
+}
+
+model Workspace {
+  timezone                 String              @default("UTC")
+  version                  Int                 @default(1)
+  updatedAt                DateTime            @default(now()) @updatedAt
+  createdByAdminId         String?             @db.Uuid
+  updatedByAdminId         String?             @db.Uuid
+  deletedAt                DateTime?
+  mutationReceipts         MutationReceipt[]
+  leagueRecords            League[]
+  teamRecords              Team[]
+  matchRecords             Match[]
+  scoreOddRecords          ScoreOdd[]
+  playerRecords            Player[]
+  betEntryRecords          BetEntry[]
+  dailyReportExportRecords DailyReportExport[]
+  syncJobRecords           SyncJob[]
+
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  invitations Invitation[]
+}
+
+model Membership {
+  id                       String              @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  updatedAt                DateTime            @default(now()) @updatedAt
+  updatedByAdminId         String?             @db.Uuid
+  deletedAt                DateTime?
+  createdLeague            League[]            @relation("LeagueCreator")
+  updatedLeague            League[]            @relation("LeagueUpdater")
+  createdTeam              Team[]              @relation("TeamCreator")
+  updatedTeam              Team[]              @relation("TeamUpdater")
+  createdMatch             Match[]             @relation("MatchCreator")
+  updatedMatch             Match[]             @relation("MatchUpdater")
+  createdScoreOdd          ScoreOdd[]          @relation("ScoreOddCreator")
+  updatedScoreOdd          ScoreOdd[]          @relation("ScoreOddUpdater")
+  createdPlayer            Player[]            @relation("PlayerCreator")
+  updatedPlayer            Player[]            @relation("PlayerUpdater")
+  createdBetEntry          BetEntry[]          @relation("BetEntryCreator")
+  updatedBetEntry          BetEntry[]          @relation("BetEntryUpdater")
+  createdDailyReportExport DailyReportExport[] @relation("DailyReportExportCreator")
+  updatedDailyReportExport DailyReportExport[] @relation("DailyReportExportUpdater")
+  createdSyncJob           SyncJob[]           @relation("SyncJobCreator")
+  updatedSyncJob           SyncJob[]           @relation("SyncJobUpdater")
+  generatedReports         DailyReportExport[] @relation("ReportGenerator")
+
+  workspaceId String       @db.Uuid
+  adminId     String       @db.Uuid
+  role        Role
+  version     Int          @default(1)
+  createdAt   DateTime     @default(now())
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  admin       AdminAccount @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, adminId])
+  @@index([adminId])
+}
+
+model Session {
+  updatedByAdminId String?  @db.Uuid
+  version          Int      @default(1)
+  updatedAt        DateTime @default(now()) @updatedAt
+
+  id              String         @id @default(uuid()) @db.Uuid
+  adminId         String         @db.Uuid
+  accessTokenHash String         @unique
+  accessExpiresAt DateTime
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  admin           AdminAccount   @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  refreshTokens   RefreshToken[]
+
+  @@index([adminId, revokedAt])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  tokenHash  String    @unique
+  sessionId  String    @db.Uuid
+  consumedAt DateTime?
+  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, email])
+}
+
+model AuditEvent {
+  updatedByAdminId String?  @db.Uuid
+  version          Int      @default(1)
+  updatedAt        DateTime @default(now()) @updatedAt
+  entityType       String   @default("auth")
+  summary          String   @default("")
+
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String?  @db.Uuid
+  actorId     String?  @db.Uuid
+  action      String
+  entityId    String?  @db.Uuid
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+enum SportType {
+  football
+}
+
+enum MatchStatus {
+  upcoming
+  live
+  finished
+  postponed
+  cancelled
+}
+
+enum ProviderPeriod {
+  notStarted
+  firstHalf
+  halftime
+  secondHalf
+  finished
+}
+
+enum BettingStatus {
+  open
+  locked
+  suspended
+  settled
+}
+
+enum ResultSource {
+  api
+  manualOverride
+}
+
+enum ResultType {
+  exactScore
+  otherScore
+  cancelled
+  undecided
+}
+
+enum OddSource {
+  manual
+  template
+  ocr
+}
+
+enum PayoutRoundingMode {
+  halfUp
+  down
+  up
+}
+
+enum BetStatus {
+  pending
+  won
+  lost
+  voided
+}
+
+enum ReportFormat {
+  xlsx
+  csv
+}
+
+enum ReportStatus {
+  queued
+  generating
+  completed
+  failed
+}
+
+enum SyncJobType {
+  competitions
+  fixtures
+  liveScores
+  finalScores
+  settlement
+  dailyReport
+  tokenCleanup
+}
+
+enum SyncJobStatus {
+  queued
+  running
+  completed
+  failed
+  deadLetter
+}
+
+model League {
+  id               String      @id @default(uuid()) @db.Uuid
+  workspaceId      String      @db.Uuid
+  version          Int         @default(1)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId String?     @db.Uuid
+  updatedByAdminId String?     @db.Uuid
+  deletedAt        DateTime?   @db.Timestamptz(3)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership? @relation("LeagueCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        Membership? @relation("LeagueUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  name             String
+  season           String?
+  sport            SportType   @default(football)
+  isFollowed       Boolean     @default(false)
+  iconName         String?
+  isArchived       Boolean     @default(false)
+  provider         String?
+  externalId       String?
+  matches          Match[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, provider, externalId])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, externalId])
+}
+
+model Team {
+  id               String      @id @default(uuid()) @db.Uuid
+  workspaceId      String      @db.Uuid
+  version          Int         @default(1)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId String?     @db.Uuid
+  updatedByAdminId String?     @db.Uuid
+  deletedAt        DateTime?   @db.Timestamptz(3)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership? @relation("TeamCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        Membership? @relation("TeamUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  name             String
+  logoUrl          String?
+  provider         String?
+  externalId       String?
+  homeMatches      Match[]     @relation("HomeTeam")
+  awayMatches      Match[]     @relation("AwayTeam")
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, provider, externalId])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, externalId])
+}
+
+model Match {
+  isFollowed               Boolean        @default(false)
+  regulationTimeComplete   Boolean        @default(false)
+  lastSyncAt               DateTime?      @db.Timestamptz(3)
+  syncStatus               String         @default("never")
+  syncErrorCode            String?
+  id                       String         @id @default(uuid()) @db.Uuid
+  workspaceId              String         @db.Uuid
+  version                  Int            @default(1)
+  createdAt                DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId         String?        @db.Uuid
+  updatedByAdminId         String?        @db.Uuid
+  deletedAt                DateTime?      @db.Timestamptz(3)
+  workspace                Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy                Membership?    @relation("MatchCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy                Membership?    @relation("MatchUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  leagueId                 String?        @db.Uuid
+  homeTeamId               String?        @db.Uuid
+  awayTeamId               String?        @db.Uuid
+  homeTeam                 String
+  awayTeam                 String
+  matchDate                DateTime       @db.Timestamptz(3)
+  provider                 String?
+  externalId               String?
+  matchStatus              MatchStatus    @default(upcoming)
+  bettingStatus            BettingStatus  @default(locked)
+  providerPeriod           ProviderPeriod @default(notStarted)
+  providerLastUpdatedAt    DateTime?      @db.Timestamptz(3)
+  isExtraTime              Boolean        @default(false)
+  isPenaltyShootout        Boolean        @default(false)
+  actualHomeScore          Int?
+  actualAwayScore          Int?
+  providerHomeScoreRaw     Int?
+  providerAwayScoreRaw     Int?
+  providerResultConfidence Float?
+  resultSource             ResultSource   @default(api)
+  resultSyncedAt           DateTime?      @db.Timestamptz(3)
+  resultType               ResultType     @default(undecided)
+  settledAt                DateTime?      @db.Timestamptz(3)
+  notes                    String?
+  league                   League?        @relation(fields: [workspaceId, leagueId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  homeTeamRecord           Team?          @relation("HomeTeam", fields: [workspaceId, homeTeamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  awayTeamRecord           Team?          @relation("AwayTeam", fields: [workspaceId, awayTeamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  scoreOdds                ScoreOdd[]
+  bets                     BetEntry[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, provider, externalId])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, externalId])
+  @@index([workspaceId, matchDate])
+  @@index([workspaceId, matchStatus, matchDate])
+  @@index([workspaceId, bettingStatus, matchDate])
+  @@index([workspaceId, leagueId, matchDate])
+}
+
+model ScoreOdd {
+  id               String      @id @default(uuid()) @db.Uuid
+  workspaceId      String      @db.Uuid
+  version          Int         @default(1)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId String?     @db.Uuid
+  updatedByAdminId String?     @db.Uuid
+  deletedAt        DateTime?   @db.Timestamptz(3)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership? @relation("ScoreOddCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        Membership? @relation("ScoreOddUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  matchId          String      @db.Uuid
+  homeScore        Int?
+  awayScore        Int?
+  isOtherScore     Boolean     @default(false)
+  multiplier       BigInt
+  multiplierScale  Int         @default(100)
+  displayOrder     Int         @default(0)
+  source           OddSource   @default(manual)
+  sourceConfidence Float?
+  isActive         Boolean     @default(true)
+  match            Match       @relation(fields: [workspaceId, matchId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  bets             BetEntry[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, matchId, id])
+  @@unique([workspaceId, matchId, homeScore, awayScore])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, matchId, displayOrder])
+}
+
+model Player {
+  id               String      @id @default(uuid()) @db.Uuid
+  workspaceId      String      @db.Uuid
+  version          Int         @default(1)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId String?     @db.Uuid
+  updatedByAdminId String?     @db.Uuid
+  deletedAt        DateTime?   @db.Timestamptz(3)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership? @relation("PlayerCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        Membership? @relation("PlayerUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  name             String
+  normalizedName   String
+  note             String?
+  isArchived       Boolean     @default(false)
+  bets             BetEntry[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, normalizedName])
+}
+
+model BetEntry {
+  previousSettledPayout BigInt?
+  id                    String             @id @default(uuid()) @db.Uuid
+  workspaceId           String             @db.Uuid
+  version               Int                @default(1)
+  createdAt             DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId      String?            @db.Uuid
+  updatedByAdminId      String?            @db.Uuid
+  deletedAt             DateTime?          @db.Timestamptz(3)
+  workspace             Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy             Membership?        @relation("BetEntryCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy             Membership?        @relation("BetEntryUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  matchId               String             @db.Uuid
+  scoreOddId            String             @db.Uuid
+  playerId              String             @db.Uuid
+  coins                 BigInt
+  multiplierSnapshot    BigInt
+  multiplierScale       Int                @default(100)
+  payoutRoundingMode    PayoutRoundingMode @default(halfUp)
+  scoreLabelSnapshot    String
+  status                BetStatus          @default(pending)
+  settledPayout         BigInt?
+  note                  String?
+  match                 Match              @relation(fields: [workspaceId, matchId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  scoreOdd              ScoreOdd           @relation(fields: [workspaceId, matchId, scoreOddId], references: [workspaceId, matchId, id], onDelete: Restrict, onUpdate: Restrict)
+  player                Player             @relation(fields: [workspaceId, playerId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, matchId, status])
+  @@index([workspaceId, playerId, createdAt])
+}
+
+model DailyReportExport {
+  snapshot           Json?
+  fileContent        Bytes?
+  csvContent         Bytes?
+  id                 String       @id @default(uuid()) @db.Uuid
+  workspaceId        String       @db.Uuid
+  version            Int          @default(1)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId   String?      @db.Uuid
+  updatedByAdminId   String?      @db.Uuid
+  deletedAt          DateTime?    @db.Timestamptz(3)
+  workspace          Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy          Membership?  @relation("DailyReportExportCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy          Membership?  @relation("DailyReportExportUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  reportDate         DateTime     @db.Date
+  timezone           String
+  fileFormat         ReportFormat @default(xlsx)
+  generatedAt        DateTime?    @db.Timestamptz(3)
+  generatedByAdminId String?      @db.Uuid
+  snapshotVersion    String
+  fileChecksum       String?
+  status             ReportStatus @default(queued)
+  errorCode          String?
+  generatedBy        Membership?  @relation("ReportGenerator", fields: [workspaceId, generatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, reportDate, timezone, fileFormat, snapshotVersion])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, reportDate])
+  @@index([workspaceId, status])
+}
+
+model SyncJob {
+  id               String        @id @default(uuid()) @db.Uuid
+  workspaceId      String        @db.Uuid
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdminId String?       @db.Uuid
+  updatedByAdminId String?       @db.Uuid
+  deletedAt        DateTime?     @db.Timestamptz(3)
+  workspace        Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy        Membership?   @relation("SyncJobCreator", fields: [workspaceId, createdByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        Membership?   @relation("SyncJobUpdater", fields: [workspaceId, updatedByAdminId], references: [workspaceId, adminId], onDelete: Restrict, onUpdate: Restrict)
+  type             SyncJobType
+  provider         String?
+  idempotencyKey   String
+  status           SyncJobStatus @default(queued)
+  attempts         Int           @default(0)
+  maxAttempts      Int           @default(5)
+  availableAt      DateTime      @default(now()) @db.Timestamptz(3)
+  lockedAt         DateTime?     @db.Timestamptz(3)
+  finishedAt       DateTime?     @db.Timestamptz(3)
+  lastErrorCode    String?
+  payload          Json?
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, status, availableAt])
+}
+
+// Durable replay protection. Response snapshots contain domain data, never auth tokens.
+model MutationReceipt {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  actorId     String    @db.Uuid
+  key         String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  fingerprint String
+  response    Json
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, key])
+}

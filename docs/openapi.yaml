@@ -1,0 +1,5603 @@
+openapi: 3.0.3
+info:
+  title: ScorePrediction API
+  version: 0.13.0
+  description:
+    'Steps 1–13 implemented: auth, workspaces, football sync, matches,
+    score odds, players and bets. All domain endpoints are scoped by
+    workspaceId. Writes require Idempotency-Key and updates require
+    expectedVersion. Settlement, dashboard/leaderboard, reports and reviewed OCR
+    odds imports are implemented. Int64 amounts are decimal strings.'
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: API process liveness
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: No database readiness check.
+  /v1/auth/login:
+    post:
+      operationId: login
+      summary: Login
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+  /v1/auth/refresh:
+    post:
+      operationId: refresh
+      summary: Rotate access and refresh tokens
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description:
+        Single-use refresh token. Reuse revokes its entire session. Session
+        lifetime is fixed at 30 days; access token lifetime is 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke current session
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Success
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/auth/sessions:
+    get:
+      operationId: listSessions
+      summary: List own active sessions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/auth/sessions/{sessionId}:
+    delete:
+      operationId: revokeSession
+      summary: Revoke one of own sessions
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Success
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Current admin and workspaces
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: List joined workspaces
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workspace'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createWorkspace
+      summary: Create workspace with caller as owner
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceInput'
+  /v1/workspaces/{workspaceId}:
+    get:
+      operationId: getWorkspace
+      summary: Get joined workspace
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+  /v1/workspaces/{workspaceId}/admins:
+    get:
+      operationId: listAdmins
+      summary: List members of joined workspace
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+  /v1/workspaces/{workspaceId}/invitations:
+    post:
+      operationId: inviteAdmin
+      summary: Owner creates invitation
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description:
+        Returned token is shown once, for secure manual sharing. Expires
+        after 24 hours. Reissuing for the same email/workspace invalidates prior
+        unused invitations. No email is sent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteInput'
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+  /v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept invitation, create account or verify existing password
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: For existing email, password must match the existing account.
+        Display name is required but only used when creating an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInput'
+  /v1/workspaces/{workspaceId}/admins/{adminId}/role:
+    patch:
+      operationId: changeRole
+      summary: Owner changes member between admin and viewer
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleChange'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found or outside workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description:
+        Owner cannot be changed. Stale expectedVersion returns 409 with
+        details.current and details.submitted. Current memberships are checked
+        on every request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: adminId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+  /v1/workspaces/{workspaceId}/leagues:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeagueDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLeagueInput'
+  /v1/workspaces/{workspaceId}/leagues/{id}:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLeagueInput'
+  /v1/workspaces/{workspaceId}/leagues/{id}/follow:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowInput'
+  /v1/workspaces/{workspaceId}/teams:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/matches:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema: &a15
+            type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        - name: to
+          in: query
+          required: false
+          schema: &a16
+            type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        - name: status
+          in: query
+          required: false
+          schema: &a17
+            type: string
+            enum:
+              - upcoming
+              - live
+              - finished
+              - postponed
+              - cancelled
+        - name: leagueId
+          in: query
+          required: false
+          schema: &a18
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: q
+          in: query
+          required: false
+          schema: &a19
+            type: string
+            maxLength: 100
+        - name: followed
+          in: query
+          required: false
+          schema: &a20
+            type: string
+            enum:
+              - 'true'
+              - 'false'
+        - name: cursor
+          in: query
+          required: false
+          schema: &a21
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: limit
+          in: query
+          required: false
+          schema: &a22
+            default: 100
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - followedMatchIds
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchDTO'
+                  followedMatchIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  nextCursor:
+                    type: string
+                    format: uuid
+                    nullable: true
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMatchInput'
+  /v1/workspaces/{workspaceId}/matches/{id}:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFixtureInput'
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - match
+                  - odds
+                  - bets
+                  - players
+                  - sync
+                  - isFollowed
+                properties:
+                  match:
+                    $ref: '#/components/schemas/MatchDTO'
+                  odds:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScoreOddDTO'
+                  bets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BetEntryDTO'
+                  players:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlayerDTO'
+                  isFollowed:
+                    type: boolean
+                  sync:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                          - never
+                          - ok
+                          - stale
+                          - error
+                      lastSyncAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      errorCode:
+                        type: string
+                        nullable: true
+                      stale:
+                        type: boolean
+                      regulationTimeComplete:
+                        type: boolean
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/matches/{id}/follow:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowInput'
+  /v1/workspaces/{workspaceId}/matches/{id}/betting-status:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BettingInput'
+  /v1/workspaces/{workspaceId}/matches/{id}/score-odds:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScoreOddDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/matches/{matchId}/score-odds:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreOddDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScoreOddInput'
+  /v1/workspaces/{workspaceId}/matches/{matchId}/score-odds/template:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+  /v1/workspaces/{workspaceId}/score-odds/{id}:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  odd:
+                    $ref: '#/components/schemas/ScoreOddDTO'
+                  warning:
+                    type: string
+                    nullable: true
+                    enum:
+                      - EXISTING_BETS_UNCHANGED
+                      - null
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScoreOddInput'
+  /v1/workspaces/{workspaceId}/players:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlayerInput'
+  /v1/workspaces/{workspaceId}/players/{id}:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayerInput'
+  /v1/workspaces/{workspaceId}/matches/{matchId}/bets:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BetEntryDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBetEntryInput'
+  /v1/workspaces/{workspaceId}/bets/{id}:
+    patch:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BetEntryDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBetEntryInput'
+    delete:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BetEntryDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionInput'
+  /v1/workspaces/{workspaceId}/sync:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncJobDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequestInput'
+  /v1/workspaces/{workspaceId}/sync/status:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncJobDTO'
+                  provider:
+                    type: object
+                    required:
+                      - id
+                      - keyConfigured
+                      - delayed
+                    properties:
+                      id:
+                        type: string
+                      keyConfigured:
+                        type: boolean
+                      delayed:
+                        type: boolean
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/matches/{id}/settlement-preview:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementPreview'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementResultInput'
+  /v1/workspaces/{workspaceId}/matches/{id}/settle:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  match:
+                    $ref: '#/components/schemas/MatchDTO'
+                  settlement:
+                    $ref: '#/components/schemas/SettlementPreview'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementInput'
+  /v1/workspaces/{workspaceId}/matches/{id}/reopen:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenInput'
+  /v1/workspaces/{workspaceId}/matches/{id}/score-odds/import:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  odds:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScoreOddDTO'
+                  gridRevision:
+                    type: string
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OddsImportInput'
+  /v1/workspaces/{workspaceId}/dashboard:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          required: false
+          schema: &a1
+            default: day
+            type: string
+            enum:
+              - day
+              - week
+              - month
+              - all
+        - name: date
+          in: query
+          required: false
+          schema: &a2
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        - name: leagueId
+          in: query
+          required: false
+          schema: &a3
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: minimumMatches
+          in: query
+          required: false
+          schema: &a4
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 10000
+        - name: metric
+          in: query
+          required: false
+          schema: &a5
+            default: wins
+            type: string
+            enum:
+              - wins
+              - payout
+              - rate
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsResponse'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/leaderboard:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          required: false
+          schema: *a1
+        - name: date
+          in: query
+          required: false
+          schema: *a2
+        - name: leagueId
+          in: query
+          required: false
+          schema: *a3
+        - name: minimumMatches
+          in: query
+          required: false
+          schema: *a4
+        - name: metric
+          in: query
+          required: false
+          schema: *a5
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timezone:
+                    type: string
+                  from:
+                    type: string
+                    nullable: true
+                  to:
+                    type: string
+                    nullable: true
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        playerId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        wonMatches:
+                          type: integer
+                        totalMatches:
+                          type: integer
+                        payout:
+                          type: string
+                        winRate:
+                          type: number
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/reports/daily:
+    post:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyReportExportDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+  /v1/workspaces/{workspaceId}/reports:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailyReportExportDTO'
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+  /v1/workspaces/{workspaceId}/reports/{id}/download:
+    get:
+      tags:
+        - Operations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - csv
+      responses:
+        '200':
+          description: Success
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid input or missing odds
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient workspace role
+        '404':
+          description: Record not visible in workspace
+        '409':
+          description:
+            Version conflict (details.current / details.submitted), duplicate
+            or betting closed
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        service:
+          type: string
+          enum:
+            - api
+      required:
+        - status
+        - service
+    Admin:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        displayName:
+          type: string
+      required:
+        - id
+        - email
+        - displayName
+    Tokens:
+      type: object
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        refreshToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        accessExpiresAt:
+          type: string
+          format: date-time
+        refreshExpiresAt:
+          type: string
+          format: date-time
+      required:
+        - accessToken
+        - refreshToken
+        - accessExpiresAt
+        - refreshExpiresAt
+    AuthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        admin:
+          $ref: '#/components/schemas/Admin'
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+      required:
+        - admin
+        - tokens
+    Workspace:
+      type: object
+      properties:
+        timezone: &a6
+          type: string
+        id: &a7
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version: &a8
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt: &a9
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt: &a10
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt: &a11
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        name: &a12
+          type: string
+          minLength: 1
+          maxLength: 255
+        createdByAdminId: &a13
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId: &a14
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - viewer
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - name
+        - createdByAdminId
+        - updatedByAdminId
+        - role
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MeResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        admin:
+          $ref: '#/components/schemas/Admin'
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workspace'
+      required:
+        - admin
+        - workspaces
+    Member:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - viewer
+        version:
+          type: integer
+          minimum: 1
+        admin:
+          $ref: '#/components/schemas/Admin'
+      required:
+        - role
+        - version
+        - admin
+    Session:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        accessExpiresAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - createdAt
+        - accessExpiresAt
+        - expiresAt
+    Invitation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum:
+            - admin
+            - viewer
+        expiresAt:
+          type: string
+          format: date-time
+        invitationToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+        - id
+        - email
+        - role
+        - expiresAt
+        - invitationToken
+    RoleChange:
+      type: object
+      additionalProperties: false
+      properties:
+        adminId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - admin
+            - viewer
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - adminId
+        - role
+        - version
+    Error:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_CREDENTIALS
+            - UNAUTHENTICATED
+            - INVALID_REFRESH_TOKEN
+            - NOT_FOUND
+            - FORBIDDEN
+            - ALREADY_MEMBER
+            - INVALID_INVITATION
+            - OWNER_PROTECTED
+            - VERSION_CONFLICT
+            - INVALID_REQUEST
+            - CONFLICT
+            - RATE_LIMITED
+            - INTERNAL_ERROR
+        details:
+          type: object
+          additionalProperties: true
+    LoginInput:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          writeOnly: true
+      required:
+        - email
+        - password
+    RefreshInput:
+      type: object
+      additionalProperties: false
+      properties:
+        refreshToken:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+        - refreshToken
+    WorkspaceInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - name
+    InviteInput:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum:
+            - admin
+            - viewer
+      required:
+        - email
+        - role
+    AcceptInput:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - token
+        - password
+        - displayName
+    RoleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+            - admin
+            - viewer
+        expectedVersion:
+          type: integer
+          minimum: 1
+      required:
+        - role
+        - expectedVersion
+    WorkspaceDTO:
+      type: object
+      properties:
+        timezone: *a6
+        id: *a7
+        version: *a8
+        createdAt: *a9
+        updatedAt: *a10
+        deletedAt: *a11
+        name: *a12
+        createdByAdminId: *a13
+        updatedByAdminId: *a14
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - name
+        - createdByAdminId
+        - updatedByAdminId
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    AdminProfileDTO:
+      type: object
+      properties:
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        email:
+          type: string
+          format: email
+          pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        lastSeenAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+      required:
+        - updatedByAdminId
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - email
+        - displayName
+        - lastSeenAt
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MembershipDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        adminId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - viewer
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - adminId
+        - role
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    LeagueDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        season:
+          nullable: true
+          type: string
+          maxLength: 10000
+        sport:
+          type: string
+          enum:
+            - football
+        isFollowed:
+          type: boolean
+        iconName:
+          nullable: true
+          type: string
+          maxLength: 10000
+        isArchived:
+          type: boolean
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        externalId:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - name
+        - season
+        - sport
+        - isFollowed
+        - iconName
+        - isArchived
+        - provider
+        - externalId
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    TeamDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        logoUrl:
+          nullable: true
+          type: string
+          format: uri
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        externalId:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - name
+        - logoUrl
+        - provider
+        - externalId
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MatchDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        leagueId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeTeamId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        awayTeamId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        awayTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        matchDate:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        externalId:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        matchStatus:
+          type: string
+          enum:
+            - upcoming
+            - live
+            - finished
+            - postponed
+            - cancelled
+        bettingStatus:
+          type: string
+          enum:
+            - open
+            - locked
+            - suspended
+            - settled
+        providerPeriod:
+          type: string
+          enum:
+            - notStarted
+            - firstHalf
+            - halftime
+            - secondHalf
+            - finished
+        providerLastUpdatedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        isExtraTime:
+          type: boolean
+        isPenaltyShootout:
+          type: boolean
+        actualHomeScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        actualAwayScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        providerHomeScoreRaw:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        providerAwayScoreRaw:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        providerResultConfidence:
+          nullable: true
+          type: number
+          minimum: 0
+          maximum: 1
+        resultSource:
+          type: string
+          enum:
+            - api
+            - manualOverride
+        resultSyncedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        resultType:
+          type: string
+          enum:
+            - exactScore
+            - otherScore
+            - cancelled
+            - undecided
+        settledAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        notes:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - leagueId
+        - homeTeamId
+        - awayTeamId
+        - homeTeam
+        - awayTeam
+        - matchDate
+        - provider
+        - externalId
+        - matchStatus
+        - bettingStatus
+        - providerPeriod
+        - providerLastUpdatedAt
+        - isExtraTime
+        - isPenaltyShootout
+        - actualHomeScore
+        - actualAwayScore
+        - providerHomeScoreRaw
+        - providerAwayScoreRaw
+        - providerResultConfidence
+        - resultSource
+        - resultSyncedAt
+        - resultType
+        - settledAt
+        - notes
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    ScoreOddDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        matchId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        awayScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        isOtherScore:
+          type: boolean
+        multiplier:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        multiplierScale:
+          type: number
+          enum:
+            - 100
+        displayOrder:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        source:
+          type: string
+          enum:
+            - manual
+            - template
+            - ocr
+        sourceConfidence:
+          nullable: true
+          type: number
+          minimum: 0
+          maximum: 1
+        isActive:
+          type: boolean
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - matchId
+        - homeScore
+        - awayScore
+        - isOtherScore
+        - multiplier
+        - multiplierScale
+        - displayOrder
+        - source
+        - sourceConfidence
+        - isActive
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    PlayerDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        normalizedName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+        isArchived:
+          type: boolean
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - name
+        - normalizedName
+        - note
+        - isArchived
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    BetEntryDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        matchId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        scoreOddId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        playerId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        coins:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        multiplierSnapshot:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        multiplierScale:
+          type: number
+          enum:
+            - 100
+        payoutRoundingMode:
+          type: string
+          enum:
+            - halfUp
+            - down
+            - up
+        scoreLabelSnapshot:
+          type: string
+          minLength: 1
+          maxLength: 255
+        status:
+          type: string
+          enum:
+            - pending
+            - won
+            - lost
+            - voided
+        settledPayout:
+          nullable: true
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - matchId
+        - scoreOddId
+        - playerId
+        - coins
+        - multiplierSnapshot
+        - multiplierScale
+        - payoutRoundingMode
+        - scoreLabelSnapshot
+        - status
+        - settledPayout
+        - note
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    AuditEventDTO:
+      type: object
+      properties:
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        actorId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        action:
+          type: string
+          minLength: 1
+          maxLength: 255
+        entityType:
+          type: string
+          minLength: 1
+          maxLength: 255
+        entityId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        summary:
+          type: string
+          maxLength: 10000
+        before:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AuditEventDTO____schema0'
+        after:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AuditEventDTO____schema1'
+      required:
+        - updatedByAdminId
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - actorId
+        - action
+        - entityType
+        - entityId
+        - summary
+        - before
+        - after
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    AuditEventDTO____schema0:
+      anyOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: string
+          nullable: true
+          enum:
+            - null
+        - type: array
+          items:
+            $ref: '#/components/schemas/AuditEventDTO____schema0'
+        - type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AuditEventDTO____schema0'
+    AuditEventDTO____schema1:
+      anyOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: string
+          nullable: true
+          enum:
+            - null
+        - type: array
+          items:
+            $ref: '#/components/schemas/AuditEventDTO____schema1'
+        - type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AuditEventDTO____schema1'
+    DailyReportExportDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        reportDate:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        timezone:
+          type: string
+        fileFormat:
+          type: string
+          enum:
+            - xlsx
+            - csv
+        generatedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        generatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        snapshotVersion:
+          type: string
+          minLength: 1
+          maxLength: 255
+        fileChecksum:
+          nullable: true
+          type: string
+          maxLength: 10000
+        status:
+          type: string
+          enum:
+            - queued
+            - generating
+            - completed
+            - failed
+        errorCode:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - reportDate
+        - timezone
+        - fileFormat
+        - generatedAt
+        - generatedByAdminId
+        - snapshotVersion
+        - fileChecksum
+        - status
+        - errorCode
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SyncJobDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        workspaceId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        createdByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        type:
+          type: string
+          enum:
+            - competitions
+            - fixtures
+            - liveScores
+            - finalScores
+            - settlement
+            - dailyReport
+            - tokenCleanup
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 255
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - deadLetter
+        attempts:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        maxAttempts:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        availableAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        lockedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        finishedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        lastErrorCode:
+          nullable: true
+          type: string
+          maxLength: 10000
+        payload:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SyncJobDTO____schema0'
+      required:
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - workspaceId
+        - createdByAdminId
+        - updatedByAdminId
+        - type
+        - provider
+        - idempotencyKey
+        - status
+        - attempts
+        - maxAttempts
+        - availableAt
+        - lockedAt
+        - finishedAt
+        - lastErrorCode
+        - payload
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SyncJobDTO____schema0:
+      anyOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: string
+          nullable: true
+          enum:
+            - null
+        - type: array
+          items:
+            $ref: '#/components/schemas/SyncJobDTO____schema0'
+        - type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SyncJobDTO____schema0'
+    SessionInfoDTO:
+      type: object
+      properties:
+        updatedByAdminId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        id:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        deletedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        adminId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        accessExpiresAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        expiresAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        revokedAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+      required:
+        - updatedByAdminId
+        - id
+        - version
+        - createdAt
+        - updatedAt
+        - deletedAt
+        - adminId
+        - accessExpiresAt
+        - expiresAt
+        - revokedAt
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateMatchInput:
+      type: object
+      properties:
+        leagueId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeTeamId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        awayTeamId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        awayTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        matchDate:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        externalId:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+        - leagueId
+        - homeTeamId
+        - awayTeamId
+        - homeTeam
+        - awayTeam
+        - matchDate
+        - provider
+        - externalId
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateMatchNotesInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        notes:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - expectedVersion
+        - notes
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MatchListQuery:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        to:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        matchStatus:
+          type: string
+          enum:
+            - upcoming
+            - live
+            - finished
+            - postponed
+            - cancelled
+        leagueId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        limit:
+          default: 50
+          type: integer
+          minimum: 1
+          maximum: 100
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MatchListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              version:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              createdAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              updatedAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              deletedAt:
+                nullable: true
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              workspaceId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              createdByAdminId:
+                nullable: true
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              updatedByAdminId:
+                nullable: true
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              leagueId:
+                nullable: true
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              homeTeamId:
+                nullable: true
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              awayTeamId:
+                nullable: true
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              homeTeam:
+                type: string
+                minLength: 1
+                maxLength: 255
+              awayTeam:
+                type: string
+                minLength: 1
+                maxLength: 255
+              matchDate:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              provider:
+                nullable: true
+                type: string
+                minLength: 1
+                maxLength: 255
+              externalId:
+                nullable: true
+                type: string
+                minLength: 1
+                maxLength: 255
+              matchStatus:
+                type: string
+                enum:
+                  - upcoming
+                  - live
+                  - finished
+                  - postponed
+                  - cancelled
+              bettingStatus:
+                type: string
+                enum:
+                  - open
+                  - locked
+                  - suspended
+                  - settled
+              providerPeriod:
+                type: string
+                enum:
+                  - notStarted
+                  - firstHalf
+                  - halftime
+                  - secondHalf
+                  - finished
+              providerLastUpdatedAt:
+                nullable: true
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              isExtraTime:
+                type: boolean
+              isPenaltyShootout:
+                type: boolean
+              actualHomeScore:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              actualAwayScore:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              providerHomeScoreRaw:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              providerAwayScoreRaw:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              providerResultConfidence:
+                nullable: true
+                type: number
+                minimum: 0
+                maximum: 1
+              resultSource:
+                type: string
+                enum:
+                  - api
+                  - manualOverride
+              resultSyncedAt:
+                nullable: true
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              resultType:
+                type: string
+                enum:
+                  - exactScore
+                  - otherScore
+                  - cancelled
+                  - undecided
+              settledAt:
+                nullable: true
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+              notes:
+                nullable: true
+                type: string
+                maxLength: 10000
+            required:
+              - id
+              - version
+              - createdAt
+              - updatedAt
+              - deletedAt
+              - workspaceId
+              - createdByAdminId
+              - updatedByAdminId
+              - leagueId
+              - homeTeamId
+              - awayTeamId
+              - homeTeam
+              - awayTeam
+              - matchDate
+              - provider
+              - externalId
+              - matchStatus
+              - bettingStatus
+              - providerPeriod
+              - providerLastUpdatedAt
+              - isExtraTime
+              - isPenaltyShootout
+              - actualHomeScore
+              - actualAwayScore
+              - providerHomeScoreRaw
+              - providerAwayScoreRaw
+              - providerResultConfidence
+              - resultSource
+              - resultSyncedAt
+              - resultType
+              - settledAt
+              - notes
+            additionalProperties: false
+        nextCursor:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      required:
+        - items
+        - nextCursor
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    MatchVersionConflict:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - VERSION_CONFLICT
+        details:
+          type: object
+          properties:
+            current:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                version:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                createdAt:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                updatedAt:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                deletedAt:
+                  nullable: true
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                workspaceId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                createdByAdminId:
+                  nullable: true
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                updatedByAdminId:
+                  nullable: true
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                leagueId:
+                  nullable: true
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                homeTeamId:
+                  nullable: true
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                awayTeamId:
+                  nullable: true
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                homeTeam:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                awayTeam:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                matchDate:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                provider:
+                  nullable: true
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                externalId:
+                  nullable: true
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                matchStatus:
+                  type: string
+                  enum:
+                    - upcoming
+                    - live
+                    - finished
+                    - postponed
+                    - cancelled
+                bettingStatus:
+                  type: string
+                  enum:
+                    - open
+                    - locked
+                    - suspended
+                    - settled
+                providerPeriod:
+                  type: string
+                  enum:
+                    - notStarted
+                    - firstHalf
+                    - halftime
+                    - secondHalf
+                    - finished
+                providerLastUpdatedAt:
+                  nullable: true
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                isExtraTime:
+                  type: boolean
+                isPenaltyShootout:
+                  type: boolean
+                actualHomeScore:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 2147483647
+                actualAwayScore:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 2147483647
+                providerHomeScoreRaw:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 2147483647
+                providerAwayScoreRaw:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 2147483647
+                providerResultConfidence:
+                  nullable: true
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                resultSource:
+                  type: string
+                  enum:
+                    - api
+                    - manualOverride
+                resultSyncedAt:
+                  nullable: true
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                resultType:
+                  type: string
+                  enum:
+                    - exactScore
+                    - otherScore
+                    - cancelled
+                    - undecided
+                settledAt:
+                  nullable: true
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                notes:
+                  nullable: true
+                  type: string
+                  maxLength: 10000
+              required:
+                - id
+                - version
+                - createdAt
+                - updatedAt
+                - deletedAt
+                - workspaceId
+                - createdByAdminId
+                - updatedByAdminId
+                - leagueId
+                - homeTeamId
+                - awayTeamId
+                - homeTeam
+                - awayTeam
+                - matchDate
+                - provider
+                - externalId
+                - matchStatus
+                - bettingStatus
+                - providerPeriod
+                - providerLastUpdatedAt
+                - isExtraTime
+                - isPenaltyShootout
+                - actualHomeScore
+                - actualAwayScore
+                - providerHomeScoreRaw
+                - providerAwayScoreRaw
+                - providerResultConfidence
+                - resultSource
+                - resultSyncedAt
+                - resultType
+                - settledAt
+                - notes
+              additionalProperties: false
+            submitted:
+              type: object
+              properties:
+                expectedVersion:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                notes:
+                  nullable: true
+                  type: string
+                  maxLength: 10000
+              required:
+                - expectedVersion
+                - notes
+              additionalProperties: false
+          required:
+            - current
+            - submitted
+          additionalProperties: false
+      required:
+        - code
+        - details
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateLeagueInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        season:
+          nullable: true
+          type: string
+          maxLength: 10000
+        sport:
+          type: string
+          enum:
+            - football
+        isFollowed:
+          type: boolean
+        iconName:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - name
+        - season
+        - sport
+        - isFollowed
+        - iconName
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateLeagueInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        season:
+          nullable: true
+          type: string
+          maxLength: 10000
+        sport:
+          type: string
+          enum:
+            - football
+        isFollowed:
+          type: boolean
+        iconName:
+          nullable: true
+          type: string
+          maxLength: 10000
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateTeamInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        logoUrl:
+          nullable: true
+          type: string
+          format: uri
+      required:
+        - name
+        - logoUrl
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateTeamInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        logoUrl:
+          nullable: true
+          type: string
+          format: uri
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreatePlayerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+      required:
+        - name
+        - note
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdatePlayerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateScoreOddInput:
+      type: object
+      properties:
+        homeScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        awayScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        isOtherScore:
+          type: boolean
+        multiplier:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        multiplierScale:
+          type: number
+          enum:
+            - 100
+        displayOrder:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      required:
+        - homeScore
+        - awayScore
+        - isOtherScore
+        - multiplier
+        - multiplierScale
+        - displayOrder
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateScoreOddInput:
+      type: object
+      properties:
+        multiplier:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        multiplierScale:
+          type: number
+          enum:
+            - 100
+        isActive:
+          type: boolean
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - multiplier
+        - multiplierScale
+        - isActive
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateBetEntryInput:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        scoreOddId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        coins:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+        expectedOddVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - playerId
+        - scoreOddId
+        - coins
+        - note
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateBetEntryInput:
+      type: object
+      properties:
+        coins:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        note:
+          nullable: true
+          type: string
+          maxLength: 10000
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - coins
+        - note
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateDailyReportInput:
+      type: object
+      properties:
+        reportDate:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        timezone:
+          type: string
+        fileFormat:
+          type: string
+          enum:
+            - xlsx
+            - csv
+      required:
+        - reportDate
+        - timezone
+        - fileFormat
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateSyncJobInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - competitions
+            - fixtures
+            - liveScores
+            - finalScores
+            - settlement
+            - dailyReport
+            - tokenCleanup
+        provider:
+          nullable: true
+          type: string
+          minLength: 1
+          maxLength: 255
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 255
+        payload:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CreateSyncJobInput____schema0'
+      required:
+        - type
+        - provider
+        - idempotencyKey
+        - payload
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    CreateSyncJobInput____schema0:
+      anyOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: string
+          nullable: true
+          enum:
+            - null
+        - type: array
+          items:
+            $ref: '#/components/schemas/CreateSyncJobInput____schema0'
+        - type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CreateSyncJobInput____schema0'
+    FollowInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        isFollowed:
+          type: boolean
+      required:
+        - expectedVersion
+        - isFollowed
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    TemplateInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        multiplier:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+      required:
+        - expectedVersion
+        - multiplier
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    BettingInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        bettingStatus:
+          type: string
+          enum:
+            - open
+            - locked
+      required:
+        - expectedVersion
+        - bettingStatus
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    VersionInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+      required:
+        - expectedVersion
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    FixtureQuery:
+      type: object
+      properties:
+        from: *a15
+        to: *a16
+        status: *a17
+        leagueId: *a18
+        q: *a19
+        followed: *a20
+        cursor: *a21
+        limit: *a22
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SyncRequestInput:
+      type: object
+      properties:
+        type:
+          default: competitions
+          type: string
+          enum:
+            - competitions
+            - fixtures
+            - liveScores
+            - finalScores
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    UpdateFixtureInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        leagueId:
+          nullable: true
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        homeTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        awayTeam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        matchDate:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+      required:
+        - expectedVersion
+        - leagueId
+        - homeTeam
+        - awayTeam
+        - matchDate
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SettlementResultInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        mode:
+          type: string
+          enum:
+            - score
+            - void
+        homeScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        awayScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        source:
+          type: string
+          enum:
+            - api
+            - manualOverride
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+        - expectedVersion
+        - mode
+        - homeScore
+        - awayScore
+        - source
+        - reason
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SettlementInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        mode:
+          type: string
+          enum:
+            - score
+            - void
+        homeScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        awayScore:
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        source:
+          type: string
+          enum:
+            - api
+            - manualOverride
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        previewToken:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - expectedVersion
+        - mode
+        - homeScore
+        - awayScore
+        - source
+        - reason
+        - previewToken
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    ReopenInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+        - expectedVersion
+        - reason
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    OddsImportInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        expectedGridRevision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        mode:
+          type: string
+          enum:
+            - merge
+            - replace
+        acknowledged:
+          type: boolean
+          enum:
+            - true
+        rows:
+          minItems: 1
+          maxItems: 100
+          type: array
+          items:
+            type: object
+            properties:
+              homeScore:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 99
+              awayScore:
+                nullable: true
+                type: integer
+                minimum: 0
+                maximum: 99
+              isOtherScore:
+                type: boolean
+              multiplier:
+                type: string
+                pattern: ^(0|[1-9][0-9]*)$
+              sourceConfidence:
+                type: number
+                minimum: 0
+                maximum: 1
+            required:
+              - homeScore
+              - awayScore
+              - isOtherScore
+              - multiplier
+              - sourceConfidence
+            additionalProperties: false
+      required:
+        - expectedVersion
+        - expectedGridRevision
+        - mode
+        - acknowledged
+        - rows
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    ReportInput:
+      type: object
+      properties:
+        reportDate:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        fileFormat:
+          default: xlsx
+          type: string
+          enum:
+            - xlsx
+            - csv
+      required:
+        - reportDate
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    StatisticsQuery:
+      type: object
+      properties:
+        period: *a1
+        date: *a2
+        leagueId: *a3
+        minimumMatches: *a4
+        metric: *a5
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    SettlementPreview:
+      type: object
+      properties:
+        matchVersion:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 2147483647
+        previewToken:
+          type: string
+        resultType:
+          type: string
+          enum:
+            - exactScore
+            - otherScore
+            - cancelled
+        totalCoins:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        totalPayout:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        previousPayout:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        profit:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        delta:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              playerId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              name:
+                type: string
+              coins:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              payout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              previousPayout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              delta:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+            required:
+              - playerId
+              - name
+              - coins
+              - payout
+              - previousPayout
+              - delta
+            additionalProperties: false
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              betId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              playerId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              coins:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              status:
+                type: string
+                enum:
+                  - won
+                  - lost
+                  - voided
+              rawPayoutNumerator:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              rawPayoutScale:
+                type: number
+                enum:
+                  - 100
+              payout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              previousPayout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              delta:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+            required:
+              - betId
+              - playerId
+              - coins
+              - status
+              - rawPayoutNumerator
+              - rawPayoutScale
+              - payout
+              - previousPayout
+              - delta
+            additionalProperties: false
+      required:
+        - matchVersion
+        - previewToken
+        - resultType
+        - totalCoins
+        - totalPayout
+        - previousPayout
+        - profit
+        - delta
+        - players
+        - lines
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.
+    StatisticsResponse:
+      type: object
+      properties:
+        matchCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        betCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        playerCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        totalCoins:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        settledCoins:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        pendingCoins:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        totalPayout:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        profit:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        settledProfit:
+          type: string
+          pattern: ^-?(0|[1-9][0-9]*)$
+        won:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        lost:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        voided:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        decidedEntries:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        winRate:
+          type: number
+          minimum: 0
+          maximum: 1
+        topScores:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              entries:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              coins:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+            required:
+              - label
+              - entries
+              - coins
+            additionalProperties: false
+        leaderboard:
+          type: array
+          items:
+            type: object
+            properties:
+              playerId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              name:
+                type: string
+              wonMatches:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              totalMatches:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              payout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+              winRate:
+                type: number
+                minimum: 0
+                maximum: 1
+            required:
+              - playerId
+              - name
+              - wonMatches
+              - totalMatches
+              - payout
+              - winRate
+            additionalProperties: false
+        bigWins:
+          type: array
+          items:
+            type: object
+            properties:
+              betId:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              playerName:
+                type: string
+              scoreLabel:
+                type: string
+              payout:
+                type: string
+                pattern: ^-?(0|[1-9][0-9]*)$
+            required:
+              - betId
+              - playerName
+              - scoreLabel
+              - payout
+            additionalProperties: false
+        syncErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              code:
+                nullable: true
+                type: string
+              type:
+                type: string
+              updatedAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+            required:
+              - id
+              - code
+              - type
+              - updatedAt
+            additionalProperties: false
+        timezone:
+          type: string
+        date:
+          type: string
+          format: date
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+        period:
+          type: string
+          enum:
+            - day
+            - week
+            - month
+            - all
+        from:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        to:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+        lastSyncAt:
+          nullable: true
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+      required:
+        - matchCount
+        - betCount
+        - playerCount
+        - totalCoins
+        - settledCoins
+        - pendingCoins
+        - totalPayout
+        - profit
+        - settledProfit
+        - won
+        - lost
+        - voided
+        - decidedEntries
+        - winRate
+        - topScores
+        - leaderboard
+        - bigWins
+        - syncErrors
+        - timezone
+        - date
+        - period
+        - from
+        - to
+        - lastSyncAt
+      additionalProperties: false
+      description:
+        Shared DTO/input component. Int64 amounts are decimal strings,
+        timestamps are UTC, and id is the server UUID.

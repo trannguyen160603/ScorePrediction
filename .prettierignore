@@ -1,0 +1,8 @@
+node_modules/
+dist/
+pnpm-lock.yaml
+apps/ios/
+spec_ScorePrediction_enhanced.md
+codex_vibe_code_flow.md
+coverage/
+packages/contracts/locales/keys.generated.ts

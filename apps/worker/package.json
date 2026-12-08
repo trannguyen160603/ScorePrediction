@@ -1,0 +1,23 @@
+{
+  "name": "@scoreprediction/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "check": "tsx src/index.ts --check",
+    "provider:info": "node dist/provider-info.js",
+    "test:integration": "RUN_DB_TESTS=1 vitest run test/fixture-sync.integration.test.ts",
+    "football:check": "node dist/football-data-check.js"
+  },
+  "dependencies": {
+    "@scoreprediction/football-provider": "workspace:*",
+    "@scoreprediction/db": "workspace:*",
+    "@scoreprediction/domain": "workspace:*",
+    "@scoreprediction/report": "workspace:*"
+  }
+}

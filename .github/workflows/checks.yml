@@ -1,0 +1,44 @@
+name: Checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-localization:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://scoreprediction:ci_local_only@localhost:5432/scoreprediction?schema=public
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: scoreprediction
+          POSTGRES_PASSWORD: ci_local_only
+          POSTGRES_DB: scoreprediction
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U scoreprediction -d scoreprediction"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.25.0
+      - name: Check bilingual catalogs and generated keys
+        run: pnpm i18n:check
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm openapi:check
+      - run: pnpm test
+      - run: pnpm build:backend
+      - run: pnpm db:migrate
+      - run: pnpm test:integration
